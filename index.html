@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PINN | Chromatic Physics Interface</title>
+    <style>
+        :root {
+            --bg: #010204;
+            --glass: rgba(10, 15, 25, 0.9);
+            --border: rgba(255, 255, 255, 0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: var(--bg);
+            color: #fff;
+            font-family: 'Space Mono', monospace;
+            overflow-x: hidden;
+        }
+
+        /* ZigZag Canvas */
+        #fluctuation-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 10;
+        }
+
+        header {
+            height: 45vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: clamp(2.5rem, 8vw, 4.5rem);
+            font-weight: 900;
+            letter-spacing: -3px;
+            text-transform: uppercase;
+            /* Animated text glow linked to fluctuation */
+            color: #fff;
+            text-shadow: 0 0 20px var(--dynamic-color);
+            transition: text-shadow 0.1s linear;
+        }
+
+        /* Dashboard & Cards */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 5rem;
+        }
+
+        .card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            padding: 2rem;
+            border-radius: 20px;
+            backdrop-filter: blur(15px);
+            transition: 0.4s ease;
+            cursor: crosshair;
+        }
+
+        .card:hover {
+            border-color: var(--dynamic-color);
+            transform: translateY(-5px);
+            background: rgba(255,255,255,0.02);
+        }
+
+        .sim-panel {
+            background: rgba(0,0,0,0.8);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 2.5rem;
+            margin-bottom: 4rem;
+        }
+
+        .sim-box {
+            width: 100%;
+            height: 300px;
+            background: #000;
+            border-radius: 12px;
+            margin: 1.5rem 0;
+            border: 1px solid #111;
+        }
+
+        input[type=range] { 
+            width: 100%; 
+            accent-color: var(--dynamic-color); 
+            cursor: pointer;
+        }
+
+        .label { font-size: 0.75rem; letter-spacing: 2px; color: var(--dynamic-color); font-weight: bold; }
+
+        footer { text-align: center; padding: 4rem; opacity: 0.3; font-size: 0.7rem; }
+    </style>
+</head>
+<body>
+
+    <canvas id="fluctuation-canvas"></canvas>
+
+    <div class="container">
+        <header>
+            <h1 id="hero-title">PINN_FLUX</h1>
+            <p style="opacity: 0.5; font-size: 0.8rem; letter-spacing: 5px;">STOCHASTIC COLOR OSCILLATION</p>
+        </header>
+
+        <section class="grid">
+            <div class="card" onmouseenter="setExcited(true)" onmouseleave="setExcited(false)">
+                <h3>Non-Linear Gradients</h3>
+                <p>PINNs utilize chromatic loss weightings to balance the PDE residual against boundary data points.</p>
+            </div>
+            <div class="card" onmouseenter="setExcited(true)" onmouseleave="setExcited(false)">
+                <h3>Harmonic Solver</h3>
+                <p>The network interprets physical waves as oscillating probability fields across a latent manifold.</p>
+            </div>
+        </section>
+
+        <section class="sim-panel">
+            <div class="label">INTERACTIVE DISCOVERY</div>
+            <canvas id="pinn-plot" class="sim-box"></canvas>
+            <div style="display:flex; justify-content:space-between; margin-bottom: 10px;">
+                <span style="font-size: 0.8rem">SYSTEM BIAS</span>
+                <span id="val-display" style="font-size: 0.8rem; color: var(--dynamic-color);">0.000</span>
+            </div>
+            <input type="range" id="bias-slider" min="-1" max="1" step="0.01" value="0.2">
+        </section>
+
+        <footer>
+            SYSTEM_LOG // v5.1 // CHROMATIC_RESONANCE_ACTIVE
+        </footer>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('fluctuation-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h, particles = [];
+        let isExcited = false;
+        let time = 0;
+        let globalHue = 180;
+
+        class ZigZagFluctuator {
+            constructor() { this.init(); }
+            init() {
+                this.x = Math.random() * w;
+                this.y = Math.random() * h;
+                this.px = this.x; this.py = this.y;
+                this.life = Math.random() * 100 + 50;
+                this.offset = Math.random() * 100;
+            }
+            update() {
+                this.px = this.x; this.py = this.y;
+                const dx = this.x - w / 2;
+                const dy = this.y - h / 2;
+                const r = Math.sqrt(dx*dx + dy*dy);
+                
+                // Spiral + ZigZag math
+                const freq = isExcited ? 25 : 12;
+                const amp = isExcited ? 40 : 15;
+                const angleBase = Math.atan2(dy, dx) + (isExcited ? 0.08 : 0.02);
+                const angle = angleBase + (Math.asin(Math.sin(freq * angleBase)) * amp) / r;
+                
+                const speed = (isExcited ? 4 : 1.5) * (1 - r / (w/1.2));
+                this.x = w/2 + Math.cos(angle) * (r + speed);
+                this.y = h/2 + Math.sin(angle) * (r + speed);
+                this.life--;
+
+                if (this.life < 0 || r > w) this.init();
+            }
+            draw() {
+                ctx.beginPath();
+                // Individual particle hue fluctuation tied to global time
+                const pColor = `hsla(${globalHue + (this.offset % 20)}, 100%, 50%, ${this.life / 200})`;
+                ctx.strokeStyle = pColor;
+                ctx.lineWidth = isExcited ? 2 : 1;
+                ctx.moveTo(this.px, this.py);
+                ctx.lineTo(this.x, this.y);
+                ctx.stroke();
+            }
+        }
+
+        function initBG() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            particles = Array.from({length: 250}, () => new ZigZagFluctuator());
+        }
+
+        function animateBG() {
+            time += isExcited ? 0.1 : 0.03;
+            
+            // COLOR FLUCTUATION LOGIC
+            // In idle: fluctuates between 160 (Cyan) and 120 (Green)
+            // In excited: fluctuates between 300 (Magenta) and 15 (Orange)
+            if (!isExcited) {
+                globalHue = 140 + Math.sin(time) * 30;
+            } else {
+                globalHue = 320 + Math.sin(time * 2) * 50;
+            }
+
+            // Apply global hue to CSS for UI elements
+            document.documentElement.style.setProperty('--dynamic-color', `hsl(${globalHue}, 100%, 60%)`);
+
+            ctx.fillStyle = 'rgba(1, 2, 4, 0.15)';
+            ctx.fillRect(0, 0, w, h);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animateBG);
+        }
+
+        function setExcited(val) { isExcited = val; }
+
+        /** SIMULATION: INTERACTIVE NEURAL PLOT **/
+        const sCan = document.getElementById('pinn-plot');
+        const sCtx = sCan.getContext('2d');
+        let guess = 0, history = [];
+
+        function animateSim() {
+            sCan.width = sCan.offsetWidth; sCan.height = sCan.offsetHeight;
+            const target = parseFloat(document.getElementById('bias-slider').value);
+            
+            // Convergence logic
+            guess += (target - guess) * 0.05;
+            history.push(guess); if(history.length > 250) history.shift();
+
+            sCtx.clearRect(0,0,sCan.width, sCan.height);
+            const mid = sCan.height/2;
+
+            // Target Line
+            sCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+            sCtx.setLineDash([5,5]);
+            sCtx.beginPath();
+            sCtx.moveTo(0, mid + target*100); sCtx.lineTo(sCan.width, mid + target*100);
+            sCtx.stroke();
+            sCtx.setLineDash([]);
+
+            // Plotting the fluctuating neural path
+            sCtx.strokeStyle = `hsl(${globalHue}, 100%, 60%)`;
+            sCtx.lineWidth = 3;
+            sCtx.shadowBlur = 20;
+            sCtx.shadowColor = sCtx.strokeStyle;
+            sCtx.beginPath();
+            history.forEach((v, i) => {
+                const x = i * (sCan.width/250);
+                const jitter = Math.sin(time*5 + i*0.1) * (isExcited ? 5 : 1);
+                sCtx.lineTo(x, mid + v*100 + jitter);
+            });
+            sCtx.stroke();
+            sCtx.shadowBlur = 0;
+
+            document.getElementById('val-display').innerText = guess.toFixed(3);
+            requestAnimationFrame(animateSim);
+        }
+
+        window.addEventListener('resize', initBG);
+        initBG(); animateBG(); animateSim();
+    </script>
+</body>
+</html>
